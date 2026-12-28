@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NutriTrack</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 system-ui,"Segoe UI",sans-serif;background:#F5F8FC;color:#16324F}
+.wrap{max-width:1120px;margin:auto;padding:32px 24px;display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 16px;display:flex;gap:8px;align-items:center}
+p{margin:0}.muted,small{color:#5B6B7F}
+.card{background:#fff;border:1px solid #E1E9F4;border-radius:12px;padding:24px;box-shadow:0 1px 2px #16324f0a}
+main{display:grid;gap:24px;min-width:0}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2 svg,label svg{color:#2563EB}
+label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:8px}
+input,select,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #C9D6E8;padding:8px 16px;background:#fff;color:#16324F}
+input,select{width:100%;min-width:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#2563EB;border-color:#2563EB;color:#fff;font-weight:600;cursor:pointer}
+button:hover{background:#1D4ED8}
+button.alt{background:#fff;border-color:#C9D6E8;color:#2563EB}button.alt:hover{background:#DBEAFE}
+:focus-visible{outline:3px solid #2563EB66;outline-offset:2px}
+.field{margin-bottom:16px}.err{color:#B4232F;font-size:14px}[aria-invalid=true]{border-color:#B4232F}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.num{display:block;font-size:32px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.bar{height:12px;background:#DBEAFE;border-radius:8px;overflow:hidden;margin:16px 0 8px}
+#fill{height:100%;width:0;background:#2563EB}.over #fill{background:#B4232F}.over #left{color:#B4232F}
+.macros{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:24px}
+.macros div{background:#F5F8FC;border-radius:8px;padding:12px;color:#5B6B7F;font-size:14px}
+.macros b{display:block;font-size:22px;color:#16324F}
+#foodForm{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:16px;align-items:end}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+ul{list-style:none;margin:16px 0 0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #E1E9F4}
+li strong{text-transform:capitalize}
+.empty{text-align:center;padding:32px 0 8px;color:#5B6B7F}
+#status{margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+@media(max-width:800px){.wrap{grid-template-columns:minmax(0,1fr);padding:24px 16px}}
+@media(max-width:520px){.stats{grid-template-columns:1fr}.macros{grid-template-columns:1fr 1fr}#foodForm{grid-template-columns:1fr}}
+</style>
+
+<svg hidden>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></symbol>
+<symbol id="i-weight" viewBox="0 0 24 24"><path d="M6 8h12l2 13H4zM9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
+<symbol id="i-height" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 4 2-2 2-6 1-9z"/></symbol>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M18 21V3c-3 2-4 6-3 11h3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+</svg>
+
+<div class="wrap">
+<header>
+  <div><h1>NutriTrack</h1><p class="muted">1. Enter your details. 2. Add the food you ate today.</p></div>
+  <div class="actions"><button class="alt" id="logsButton">View logs</button><button class="alt" id="reset">Reset all</button></div>
+</header>
+
+<aside class="card">
+  <h2><svg><use href="#i-user"/></svg>Your details</h2>
+  <div class="field"><label for="age"><svg><use href="#i-user"/></svg>Age (years)</label><input id="age" type="number" inputmode="numeric"><p class="err" id="ageErr"></p></div>
+  <div class="field"><label for="sex">Sex</label><select id="sex"><option value="">Choose…</option><option value="male">Male</option><option value="female">Female</option></select></div>
+  <div class="field"><label for="weight"><svg><use href="#i-weight"/></svg>Weight (kg)</label><input id="weight" type="number" step="0.1" inputmode="decimal"><p class="err" id="weightErr"></p></div>
+  <div class="field"><label for="height"><svg><use href="#i-height"/></svg>Height (cm)</label><input id="height" type="number" inputmode="decimal"><p class="err" id="heightErr"></p></div>
+  <div class="field"><label for="activity">Activity level</label><select id="activity">
+    <option value="">Choose…</option>
+    <option value="1.2">Sedentary: mostly sitting</option>
+    <option value="1.375">Light: exercise 1–3 days a week</option>
+    <option value="1.55">Moderate: exercise 3–5 days a week</option>
+    <option value="1.725">Very active: hard exercise 6–7 days</option>
+    <option value="1.9">Extra active: physical job or 2× training</option>
+  </select></div>
+  <small>For adults aged 18 to 100. This is an estimate, not medical advice.</small>
+</aside>
+
+<main>
+<section class="card" id="summary">
+  <h2><svg><use href="#i-flame"/></svg>Today’s calories</h2>
+  <div class="stats">
+    <div><small>Eaten (kcal)</small><span class="num" id="eaten">0</span></div>
+    <div><small>Maintenance (kcal)</small><span class="num" id="target">—</span></div>
+    <div><small id="leftLabel">Remaining (kcal)</small><span class="num" id="left">—</span></div>
+  </div>
+  <div class="bar" id="bar" role="progressbar" aria-label="Calories eaten of maintenance" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
+  <small id="hint"></small>
+  <div class="macros">
+    <div>Protein<b id="protein">0 g</b></div><div>Carbs<b id="carbs">0 g</b></div>
+    <div>Fat<b id="fat">0 g</b></div><div>Fibre<b id="fibre">0 g</b></div>
+  </div>
+  <div id="status" role="status"><span id="statusText"></span><button class="alt" id="retry" hidden>Try again</button></div>
+</section>
+
+<section class="card">
+  <h2><svg><use href="#i-food"/></svg>Food tracker</h2>
+  <form id="foodForm" novalidate>
+    <div><label for="food">Food</label><select id="food" disabled><option>Loading foods…</option></select></div>
+    <div><label for="grams">Amount (g)</label><input id="grams" type="number" step="any" inputmode="decimal" placeholder="e.g. 150"></div>
+    <div class="actions"><button id="save" disabled><svg><use id="saveIcon" href="#i-plus"/></svg><span id="saveText">Add food</span></button><button type="button" class="alt" id="cancel" hidden>Cancel</button></div>
+  </form>
+  <p class="err" id="gramsErr"></p>
+  <ul id="list"></ul>
+  <p class="empty" id="empty">No food added yet. Choose a food above to start.</p>
+</section>
+<section class="card" id="logs" hidden>
+  <h2>Request log (latest 100)</h2>
+  <p id="logsStatus" role="status"></p>
+  <div style="max-height:400px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left">
+    <thead><tr><th>Time</th><th>Request</th><th>Status</th><th>Details</th></tr></thead><tbody id="logRows"></tbody>
+  </table></div>
+</section>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "nutrition", FIELDS = ["age", "sex", "weight", "height", "activity"];
+const LIMITS = {age: [18, 100], weight: [30, 300], height: [120, 230]};
+let items = [], editing = -1, foods = [], totals = {calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0}, run = 0;
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+FIELDS.forEach(f => $(f).value = saved.profile?.[f] ?? "");
+if (Array.isArray(saved.items)) items = saved.items;
+
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify({items, profile: Object.fromEntries(FIELDS.map(f => [f, $(f).value]))})); } catch {}
+}
+
+function maintenance() {
+  let ok = true;
+  for (const [f, [min, max]] of Object.entries(LIMITS)) {
+    const text = $(f).value, v = Number(text);
+    const valid = text !== "" && v >= min && v <= max && (f !== "age" || Number.isInteger(v));
+    const show = !valid && (text !== "" || $(f).validity.badInput);
+    $(f + "Err").textContent = show ? `Enter ${f === "age" ? "a whole number" : "a value"} from ${min} to ${max}.` : "";
+    $(f).setAttribute("aria-invalid", show);
+    ok = ok && valid;
+  }
+  if (!ok || !$("sex").value || !$("activity").value) return null;
+  const bmr = 10 * $("weight").value + 6.25 * $("height").value - 5 * $("age").value + ($("sex").value === "male" ? 5 : -161);
+  return Math.round(bmr * $("activity").value);
+}
+
+function summary(known = true) {
+  const target = maintenance(), eaten = Math.round(totals.calories);
+  const left = target && known ? target - eaten : null, over = left !== null && left < 0;
+  const percent = left === null ? 0 : Math.min(100, Math.round(eaten / target * 100));
+  $("eaten").textContent = known ? eaten : "—";
+  $("target").textContent = target ?? "—";
+  $("left").textContent = left === null ? "—" : Math.abs(left);
+  $("leftLabel").textContent = over ? "Over (kcal)" : "Remaining (kcal)";
+  $("summary").classList.toggle("over", over);
+  $("fill").style.width = percent + "%";
+  $("bar").setAttribute("aria-valuenow", percent);
+  $("hint").textContent = target ? "" : "Complete your details to see your maintenance calories.";
+  for (const n of ["protein", "carbs", "fat", "fibre"]) $(n).textContent = known ? totals[n] + " g" : "—";
+}
+
+// The server accepts 20 foods per request, so longer lists are sent in batches
+async function update() {
+  const mine = ++run, sum = {calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0};
+  $("retry").hidden = true;
+  $("statusText").textContent = items.length ? "Updating totals…" : "";
+  try {
+    for (let i = 0; i < items.length; i += 20) {
+      const res = await fetch("/calculate", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({items: items.slice(i, i + 20)})});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      for (const n in sum) sum[n] = Math.round((sum[n] + data[n]) * 10) / 10;
+    }
+    if (mine !== run) return;
+    totals = sum; $("statusText").textContent = ""; summary();
+  } catch (e) {
+    if (mine !== run) return;
+    summary(false);
+    $("statusText").textContent = e instanceof TypeError || e instanceof SyntaxError ? "Cannot reach the service." : e.message;
+    $("retry").hidden = false;
+  }
+}
+
+function button(text, icon, action) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "alt";
+  b.innerHTML = `<svg><use href="#i-${icon}"/></svg>${text}`;
+  b.onclick = action;
+  return b;
+}
+
+function render() {
+  $("list").replaceChildren(...items.map((item, i) => {
+    const li = document.createElement("li"), info = document.createElement("div"), name = document.createElement("strong"), actions = document.createElement("div");
+    name.textContent = item.food;
+    info.append(name, ` · ${item.grams} g`);
+    actions.className = "actions";
+    actions.append(
+      button("Edit", "edit", () => { editing = i; $("food").value = item.food; $("grams").value = item.grams; mode(); $("grams").focus(); }),
+      button("Remove", "trash", () => { items.splice(i, 1); finish(); }));
+    li.append(info, actions);
+    return li;
+  }));
+  $("empty").hidden = items.length > 0;
+}
+
+function mode() {
+  const edit = editing >= 0;
+  $("saveText").textContent = edit ? "Save changes" : "Add food";
+  $("saveIcon").setAttribute("href", edit ? "#i-edit" : "#i-plus");
+  $("cancel").hidden = !edit;
+}
+
+function clearForm() { editing = -1; $("grams").value = ""; $("gramsErr").textContent = ""; mode(); }
+function finish() { clearForm(); store(); render(); update(); }
+
+$("foodForm").onsubmit = e => {
+  e.preventDefault();
+  const grams = Number($("grams").value);
+  if (!(grams > 0 && grams <= 5000)) { $("gramsErr").textContent = "Grams must be a number above 0 and up to 5000"; return; }
+  const item = {food: $("food").value, grams};
+  if (editing >= 0) items[editing] = item; else items.push(item);
+  finish();
+};
+$("cancel").onclick = clearForm;
+$("retry").onclick = () => foods.length ? update() : load();
+FIELDS.forEach(f => $(f).oninput = () => { store(); summary($("retry").hidden); });
+$("reset").onclick = () => {
+  if (!confirm("Clear your details and food list?")) return;
+  items = []; FIELDS.forEach(f => $(f).value = "");
+  finish(); summary();
+  try { localStorage.removeItem(KEY); } catch {}
+};
+
+async function load() {
+  $("retry").hidden = true; $("statusText").textContent = "Loading foods…";
+  try {
+    const res = await fetch("/foods");
+    if (!res.ok) throw new Error();
+    foods = await res.json();
+    $("food").replaceChildren(...foods.map(f => new Option(f[0].toUpperCase() + f.slice(1), f)));
+    $("food").disabled = $("save").disabled = false;
+    items = items.filter(i => i && foods.includes(i.food) && i.grams > 0 && i.grams <= 5000);
+    render(); update();
+  } catch {
+    $("statusText").textContent = "Cannot reach the service.";
+    $("retry").hidden = false;
+  }
+}
+summary(); load();
+
+$("logsButton").onclick = async () => {
+  const open = $("logs").hidden;
+  $("logs").hidden = !open;
+  $("logsButton").textContent = open ? "Hide logs" : "View logs";
+  if (!open) return;
+  $("logsStatus").textContent = "Loading…";
+  $("logRows").replaceChildren();
+  try {
+    const res = await fetch("/logs");
+    if (!res.ok) throw new Error();
+    const entries = await res.json();
+    for (const e of entries) {
+      const row = $("logRows").insertRow();
+      for (const text of [new Date(e.time).toLocaleString(), e.method + " " + e.path, e.status, e.details]) {
+        const cell = row.insertCell();
+        cell.textContent = text;
+        cell.style.cssText = "padding:8px;border-top:1px solid #E1E9F4;vertical-align:top;overflow-wrap:anywhere";
+      }
+      if (e.status >= 400) row.style.color = "#B4232F";
+    }
+    $("logsStatus").textContent = entries.length ? "" : "No requests logged yet.";
+    $("logs").scrollIntoView({behavior: "smooth"});
+  } catch {
+    $("logsStatus").textContent = "Cannot load the logs.";
+  }
+};
+</script>
+</html>

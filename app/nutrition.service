@@ -1,0 +1,13 @@
+[Unit]
+Description=Nutrition Calculator
+After=network.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/home/ec2-user/app
+ExecStart=/home/ec2-user/app/venv/bin/gunicorn -b 0.0.0.0:80 app:app
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
