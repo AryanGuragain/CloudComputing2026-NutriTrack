@@ -4,6 +4,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -81,24 +85,91 @@ resource "aws_instance" "app" {
   user_data_replace_on_change = true
   depends_on                  = [aws_route_table_association.public]
 
-  # Runs once at first boot: writes the app files, installs and starts it
+  # Lets the container read the instance's temporary AWS credentials
+  metadata_options {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
+
+  # First boot: install Docker, write the files, build the image, run the container
   user_data = <<-EOT
     #!/bin/bash
     set -e
+    dnf install -y docker
+    systemctl enable --now docker
     mkdir -p /home/ec2-user/app
     cd /home/ec2-user/app
     echo "${base64gzip(file("${path.module}/app/app.py"))}" | base64 -d | gunzip > app.py
     echo "${base64gzip(file("${path.module}/app/index.html"))}" | base64 -d | gunzip > index.html
     echo "${base64gzip(file("${path.module}/app/requirements.txt"))}" | base64 -d | gunzip > requirements.txt
-    echo "${base64gzip(file("${path.module}/app/nutrition.service"))}" | base64 -d | gunzip > /etc/systemd/system/nutrition.service
-    dnf install -y python3-pip
-    python3 -m venv venv
-    venv/bin/pip install -r requirements.txt
-    chown -R ec2-user:ec2-user /home/ec2-user/app
-    systemctl enable --now nutrition
+    echo "${base64gzip(file("${path.module}/app/Dockerfile"))}" | base64 -d | gunzip > Dockerfile
+    docker build -t nutritrack .
+    docker run -d --name nutritrack --restart unless-stopped -p 80:8000 -e AWS_DEFAULT_REGION=us-east-1 -e REPORT_FUNCTION=${aws_lambda_function.report.function_name} nutritrack
   EOT
 
   tags = { Name = "nutrition-server" }
+}
+
+# ---- Reports: S3, DynamoDB and Lambda ----
+data "aws_iam_role" "lab" {
+  name = "LabRole"
+}
+
+resource "aws_s3_bucket" "reports" {
+  bucket_prefix = "nutritrack-reports-"
+  force_destroy = true
+}
+
+resource "aws_s3_bucket_public_access_block" "reports" {
+  bucket                  = aws_s3_bucket.reports.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_dynamodb_table" "reports" {
+  name         = "nutritrack-reports"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+  range_key    = "created"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  attribute {
+    name = "created"
+    type = "S"
+  }
+}
+
+data "archive_file" "report" {
+  type        = "zip"
+  source_file = "${path.module}/lambda/report.py"
+  output_path = "${path.module}/report.zip"
+}
+
+resource "aws_lambda_function" "report" {
+  function_name    = "nutritrack-report"
+  role             = data.aws_iam_role.lab.arn
+  runtime          = "python3.13"
+  handler          = "report.handler"
+  filename         = data.archive_file.report.output_path
+  source_code_hash = data.archive_file.report.output_base64sha256
+  timeout          = 10
+
+  environment {
+    variables = {
+      BUCKET = aws_s3_bucket.reports.bucket
+      TABLE  = aws_dynamodb_table.reports.name
+    }
+  }
+}
+
+output "report_bucket" {
+  value = aws_s3_bucket.reports.bucket
 }
 
 output "app_url" {

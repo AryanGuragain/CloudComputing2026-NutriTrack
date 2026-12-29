@@ -21,7 +21,7 @@ def record(response):
         entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                  "method": request.method, "path": request.path[:100],
                  "status": response.status_code, "details": ""}
-        if request.path == "/calculate":
+        if request.path in ("/calculate", "/report"):
             details = request.get_data(as_text=True)
             if response.status_code >= 400 and response.is_json:
                 details = response.get_json()["error"] + " | " + details
@@ -86,6 +86,35 @@ def calculate():
             return fail("Grams must be a number above 0 and up to 5000")
         totals = [t + v * grams / 100 for t, v in zip(totals, FOODS[food])]
     return jsonify({n: round(t, 1) for n, t in zip(NAMES, totals)})
+
+def run_lambda(payload):
+    """Call the report function. It exists only in the AWS deployment."""
+    import boto3
+    result = boto3.client("lambda").invoke(FunctionName=os.environ["REPORT_FUNCTION"],
+                                           Payload=json.dumps(payload))
+    if "FunctionError" in result:
+        raise RuntimeError("report function failed")
+    return json.load(result["Payload"])
+
+@app.post("/report")
+def report():
+    checked = calculate()              # same validation and totals as /calculate
+    if isinstance(checked, tuple):     # errors come back as (response, status)
+        return checked
+    try:
+        return jsonify(run_lambda({"action": "create", "items": request.get_json()["items"],
+                                   "totals": checked.get_json()})), 201
+    except Exception:
+        app.logger.exception("Report failed")
+        return fail("Reports are unavailable", 503)
+
+@app.get("/reports")
+def reports():
+    try:
+        return jsonify(run_lambda({"action": "list"}))
+    except Exception:
+        app.logger.exception("Report history failed")
+        return fail("Reports are unavailable", 503)
 
 if __name__ == "__main__":
     app.run(port=5000)

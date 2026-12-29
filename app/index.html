@@ -101,6 +101,12 @@ li strong{text-transform:capitalize}
   <ul id="list"></ul>
   <p class="empty" id="empty">No food added yet. Choose a food above to start.</p>
 </section>
+<section class="card">
+  <h2>Reports</h2>
+  <div class="actions"><button type="button" id="reportButton">Download report</button><button type="button" class="alt" id="historyButton">My past reports</button></div>
+  <p id="reportStatus" role="status"></p>
+  <ul id="history"></ul>
+</section>
 <section class="card" id="logs" hidden>
   <h2>Request log (latest 100)</h2>
   <p id="logsStatus" role="status"></p>
@@ -245,6 +251,35 @@ async function load() {
   }
 }
 summary(); load();
+
+async function reportCall(path, options) {
+  $("reportStatus").textContent = "Working…";
+  try {
+    const res = await fetch(path, options);
+    const data = await res.json();
+    if (!res.ok) { $("reportStatus").textContent = data.error; return null; }
+    $("reportStatus").textContent = "";
+    return data;
+  } catch { $("reportStatus").textContent = "Cannot reach the service."; return null; }
+}
+
+$("reportButton").onclick = async () => {
+  const data = await reportCall("/report", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({items})});
+  if (data) { $("reportStatus").textContent = "Report created."; location.href = data.url; }
+};
+
+$("historyButton").onclick = async () => {
+  const data = await reportCall("/reports");
+  if (!data) return;
+  if (!data.length) $("reportStatus").textContent = "No reports yet.";
+  $("history").replaceChildren(...data.map(r => {
+    const li = document.createElement("li"), info = document.createElement("span"), a = document.createElement("a");
+    info.textContent = `${new Date(r.created).toLocaleString()} · ${r.calories} kcal`;
+    a.href = r.url; a.textContent = "Download";
+    li.append(info, a);
+    return li;
+  }));
+};
 
 $("logsButton").onclick = async () => {
   const open = $("logs").hidden;
