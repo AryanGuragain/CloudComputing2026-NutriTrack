@@ -115,17 +115,25 @@ data "aws_iam_role" "lab" {
   name = "LabRole"
 }
 
-resource "aws_s3_bucket" "reports" {
-  bucket_prefix = "nutritrack-reports-"
-  force_destroy = true
+# The Learner Lab blocks an S3 call that aws_s3_bucket makes, so the CLI creates the bucket
+data "aws_caller_identity" "current" {}
+
+locals {
+  report_bucket = "nutritrack-reports-${data.aws_caller_identity.current.account_id}"
 }
 
-resource "aws_s3_bucket_public_access_block" "reports" {
-  bucket                  = aws_s3_bucket.reports.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+resource "terraform_data" "reports_bucket" {
+  input = local.report_bucket
+
+  provisioner "local-exec" {
+    command = "aws s3 mb s3://${self.input} --region us-east-1 && aws s3api put-public-access-block --bucket ${self.input} --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
+  }
+
+  # Empties and deletes the bucket on terraform destroy
+  provisioner "local-exec" {
+    when    = destroy
+    command = "aws s3 rb s3://${self.output} --force"
+  }
 }
 
 resource "aws_dynamodb_table" "reports" {
@@ -162,14 +170,14 @@ resource "aws_lambda_function" "report" {
 
   environment {
     variables = {
-      BUCKET = aws_s3_bucket.reports.bucket
+      BUCKET = terraform_data.reports_bucket.output
       TABLE  = aws_dynamodb_table.reports.name
     }
   }
 }
 
 output "report_bucket" {
-  value = aws_s3_bucket.reports.bucket
+  value = terraform_data.reports_bucket.output
 }
 
 output "app_url" {
